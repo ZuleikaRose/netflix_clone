@@ -236,10 +236,13 @@ async function discoverType(type: Type, { genres, maxMinutes, minMinutes, maturi
   if (wanted.some((names) => !names.length)) return []
   const ids = new Map([...await genreNames(type)].map(([id, name]) => [name, id]))
   const groups = wanted.map((names) => names.map((name) => ids.get(name)).filter(Boolean))
-  // TMDB takes "all of" (,) or "any of" (|), not both: all of the genres asked for when each is a single TMDB genre
-  const withGenres = groups.every((g) => g.length === 1) ? groups.flat().join(',') : groups.flat().join('|')
+  // TMDB takes "all of" (,) or "any of" (|), not both. When a genre stands for several of TMDB's, ask for any of them
+  // all, over more pages, and keep the titles with one from every group.
+  const single = groups.every((g) => g.length === 1)
+  const withGenres = groups.flat().join(single ? ',' : '|')
+  const pages = single || groups.length === 1 ? [1] : [1, 2, 3]
   const today = new Date().toISOString().slice(0, 10)
-  const { results } = await tmdb(`/discover/${tmdbPath(type)}`, {
+  const answers = await Promise.all(pages.map((page) => tmdb(`/discover/${tmdbPath(type)}`, {
     sort_by: 'popularity.desc', include_adult: 'false', 'vote_count.gte': String(DISCOVER_MIN_VOTES),
     [type === 'show' ? 'first_air_date.lte' : 'primary_release_date.lte']: today,
     ...(withGenres ? { with_genres: withGenres } : {}),
@@ -247,8 +250,11 @@ async function discoverType(type: Type, { genres, maxMinutes, minMinutes, maturi
     ...(!maxMinutes && minMinutes ? { 'with_runtime.gte': String(minMinutes) } : {}),
     // TMDB filters only movies by rating; the app leaves out shows above the profile's
     ...(type === 'movie' && maturity ? { certification_country: 'US', 'certification.lte': DISCOVER_CEILING[maturity] } : {}),
-  }, lang)
-  return toTitles(results, lang, type)
+    page: String(page),
+  }, lang)))
+  // Pages can overlap while TMDB's popularity changes
+  const found = [...new Map(answers.flatMap((a) => a.results as Item[]).map((item) => [item.id, item])).values()]
+  return toTitles(found.filter((item) => groups.every((g) => g.some((id) => item.genre_ids?.includes(id)))).slice(0, 20), lang, type)
 }
 
 // Both types unless one is asked for. A length without a type means movies: a show's is per episode.

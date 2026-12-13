@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals'
-import { readRequest } from '../src/data/requestWords.js'
+import { describingWords, readRequest } from '../src/data/requestWords.js'
 
 test.each([
   ['Something tense under two hours', { genres: ['Thriller'], type: null, maxMinutes: 120, minMinutes: null }],
@@ -13,4 +13,13 @@ test.each([
   ['a movie or a series', { genres: [], type: null, maxMinutes: null, minMinutes: null }],
 ])('readRequest(%p)', (request, expected) => {
   expect(readRequest(request)).toEqual(expected)
+})
+
+test.each([
+  ['a movie under two and a half hours', []],
+  ['shows over two hours', []],
+  ['una película de más de dos horas', []],
+  ['a movie with robots', ['robots']],
+])('describingWords(%p)', (request, expected) => {
+  expect(describingWords(request)).toEqual(expected)
 })
