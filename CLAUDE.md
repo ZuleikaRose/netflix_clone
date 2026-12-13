@@ -306,7 +306,9 @@ after editing.
   refuses them too. Memory mode uses `data/totp.js` (the tests compute codes with it). Devices: `my_sessions()` /
   `end_session()` over auth.sessions.
 - **Assistant**: `supabase/functions/assistant` asks Claude (`claude-haiku-5-5`, structured output via the SDK's Zod
-  helper) to pick up to five of the profile's allowed titles; ids it invents are dropped. Signed-in only, 20/hour per
+  helper) to pick up to five of the profile's allowed titles; ids it invents are dropped. Claude reads a running-time limit out of
+  the request and `limits.mjs` enforces it (asking once more with only the fitting titles if a pick breaks it; shows
+  have no stored length, so a limit leaves them out); Jest tests in `netflix_clone/tests/` (`npm test`). Signed-in only, 20/hour per
   member and 60/hour per IP. Only the request and liked titles' names are sent. Any failure (or no key, or memory
   mode) falls back to `matchWords()` in `data/assistant.js`, and the page says which answered.
 - **Donations** (Stripe, one-time, USD): `process-donation` (signed in, `{ amount, user_id }` in cents, 100–1,000,000;
