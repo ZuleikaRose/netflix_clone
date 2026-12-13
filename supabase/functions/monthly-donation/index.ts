@@ -9,7 +9,7 @@
 // A member has at most one live monthly donation; an unpaid one is replaced when they start again. A demo account's
 // is a single payment that doesn't renew (the account is deleted after 24 hours), and delete-account stops a member's,
 // so no closed account goes on being charged. Needs the STRIPE_SECRET_KEY function variable, like process-donation.
-import Stripe from 'npm:stripe@23.0.0'
+import Stripe from 'npm:stripe@23.3.0'
 import { admin, allowRequest, callerFrom, clientIp, json, serve } from '../_shared/supabase.ts'
 
 const MIN_AMOUNT = 100 // $1.00, as on /donate

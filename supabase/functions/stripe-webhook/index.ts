@@ -7,7 +7,7 @@
 // order: one row per PaymentIntent, a failure can later become a success (the member retried the card), never the
 // other way round; a cancelled monthly donation stays cancelled. A database error answers 500 so Stripe retries;
 // anything that a retry can't fix answers 200. Looking up an invoice's payment needs STRIPE_SECRET_KEY too.
-import Stripe from 'npm:stripe@23.0.0'
+import Stripe from 'npm:stripe@23.3.0'
 import { admin } from '../_shared/supabase.ts'
 
 const signingKey = Deno.env.get('STRIPE_WEBHOOK_SECRET')

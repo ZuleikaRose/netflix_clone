@@ -6,8 +6,8 @@
 // liked, sent only with personalized recommendations on) adds those titles' names as taste. Nothing that identifies the
 // member is sent to Anthropic. The API key is the ANTHROPIC_API_KEY function secret; without it the function answers
 // 503 and the app matches words itself (data/assistant.js).
-import Anthropic from 'npm:@anthropic-ai/sdk@0.137.0'
-import { zodOutputFormat } from 'npm:@anthropic-ai/sdk@0.137.0/helpers/zod'
+import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0'
+import { zodOutputFormat } from 'npm:@anthropic-ai/sdk@1.20.0/helpers/zod'
 import { z } from 'npm:zod@4.6.7'
 import { admin, allowRequest, callerFrom, clientIp, json, serve } from '../_shared/supabase.ts'
 import { minutesOf, pickWithinLimits } from './limits.mjs'

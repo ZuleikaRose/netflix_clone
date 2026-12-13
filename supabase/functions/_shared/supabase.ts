@@ -1,6 +1,6 @@
 // Shared by the Edge Functions: CORS, JSON responses, Supabase clients and the signed-in caller.
 // Every function is deployed with verify_jwt = false (publishable keys aren't JWTs), so callers are checked here.
-import { createClient, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2.117.2'
+import { createClient, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2.120.0'
 
 const url = Deno.env.get('SUPABASE_URL')!
 // New-style keys when the project has them, otherwise the legacy ones

@@ -5,7 +5,7 @@
 // who donates, the body only confirms it. Stripe emails the receipt to the member's address (not for demo accounts,
 // whose addresses are made up; in test mode Stripe sends none). Needs the STRIPE_SECRET_KEY function variable (test
 // mode on dev).
-import Stripe from 'npm:stripe@23.0.0'
+import Stripe from 'npm:stripe@23.3.0'
 import { allowRequest, callerFrom, clientIp, json, serve } from '../_shared/supabase.ts'
 
 const MIN_AMOUNT = 100 // $1.00, as on /donate (Stripe refuses USD charges under $0.50)
