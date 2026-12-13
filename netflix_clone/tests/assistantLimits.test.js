@@ -33,14 +33,14 @@ test('asks again with only the titles that fit when a pick is too long', async (
   const result = await pickWithinLimits(titles, ask)
   expect(ask).toHaveBeenCalledTimes(2)
   expect(ask.mock.calls[1][0].map((t) => t.id)).toEqual(['after-dark'])
-  expect(result).toEqual({ picks: picks('after-dark'), note: 'One tense pick' })
+  expect(result).toEqual({ picks: picks('after-dark'), note: 'One tense pick', noneFit: false })
 })
 
-test('the second answer is held to the first limit too', async () => {
+test('the second answer is held to the first limit too, and its note goes with the dropped pick', async () => {
   const ask = jest.fn()
     .mockResolvedValueOnce(answer(['dead-reckoning'], { maxMinutes: 120 }))
-    .mockResolvedValueOnce(answer(['dead-reckoning', 'after-dark']))
-  expect(idsOf(await pickWithinLimits(titles, ask))).toEqual(['after-dark'])
+    .mockResolvedValueOnce(answer(['dead-reckoning', 'after-dark'], {}, 'Two tense films'))
+  expect(await pickWithinLimits(titles, ask)).toEqual({ picks: picks('after-dark'), note: null, noneFit: false })
 })
 
 test('one request is enough when every pick fits, dropping invented and repeated ids', async () => {
@@ -55,9 +55,9 @@ test('without a limit, shows and long movies stay', async () => {
   expect(ask).toHaveBeenCalledTimes(1)
 })
 
-test('no title of the right length: no picks and no second request', async () => {
-  const ask = jest.fn().mockResolvedValue(answer(['after-dark'], { maxMinutes: 30 }))
-  expect(await pickWithinLimits(titles, ask)).toEqual({ picks: [], note: null })
+test.each([[['after-dark']], [[]], [['made-up']]])('no title of the right length (Claude picked %p): no picks and no second request', async (chosen) => {
+  const ask = jest.fn().mockResolvedValue(answer(chosen, { maxMinutes: 30 }))
+  expect(await pickWithinLimits(titles, ask)).toEqual({ picks: [], note: null, noneFit: true })
   expect(ask).toHaveBeenCalledTimes(1)
 })
 

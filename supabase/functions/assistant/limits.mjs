@@ -21,16 +21,17 @@ export function fitsLimits(title, { maxMinutes, minMinutes }) {
 }
 
 // `ask(titles)` resolves to Claude's { maxMinutes, minMinutes, picks: [{ id, reason }], note }, or null for no answer.
-// When a pick breaks the request's limits, Claude is asked once more with only the titles that fit, so the note
-// describes the picks shown. Resolves to { picks, note }, with a null note when no title is the right length, or null.
+// When a pick breaks the request's limits, Claude is asked once more with only the titles that fit. Resolves to
+// { picks, note, noneFit } or null. The note is null when a pick was dropped, since it may describe or count that
+// pick; noneFit says that no title is the length asked for.
 export async function pickWithinLimits(titles, ask) {
   const first = await ask(titles)
   if (!first) return null
   const fitting = titles.filter((t) => fitsLimits(t, first))
+  if (!fitting.length) return { picks: [], note: null, noneFit: true }
   const known = new Set(titles.map((t) => t.id))
   const allowed = new Set(fitting.map((t) => t.id))
   if (first.picks.every((p) => allowed.has(p.id) || !known.has(p.id))) return only(first, allowed)
-  if (!fitting.length) return { picks: [], note: null }
   const second = await ask(fitting)
   return second && only(second, allowed)
 }
@@ -38,5 +39,6 @@ export async function pickWithinLimits(titles, ask) {
 // Only real, allowed titles, each once
 function only({ picks, note }, allowed) {
   const seen = new Set()
-  return { picks: picks.filter((p) => allowed.has(p.id) && !seen.has(p.id) && seen.add(p.id)), note }
+  const kept = picks.filter((p) => allowed.has(p.id) && !seen.has(p.id) && seen.add(p.id))
+  return { picks: kept, note: kept.length === picks.length ? note : null, noneFit: false }
 }

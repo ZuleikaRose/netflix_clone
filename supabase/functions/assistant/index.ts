@@ -127,6 +127,8 @@ serve(async (req, body) => {
 
   const picks = answer.picks.slice(0, MAX_PICKS)
     .map((p: { id: string; reason: string }) => ({ id: p.id, reason: p.reason.trim().slice(0, 200) }))
-  const note = answer.note ?? 'Nothing this profile can watch is that length. Try a different running time.'
+  const ownNote = answer.noneFit ? 'Nothing this profile can watch is that length. Try a different running time.'
+    : picks.length ? 'Here’s what fits your request.' : 'Nothing fits that well. Try describing a mood, a genre or a length.'
+  const note = answer.picks.length > MAX_PICKS ? ownNote : answer.note ?? ownNote
   return json({ picks, note: note.trim().slice(0, 300) })
 })
