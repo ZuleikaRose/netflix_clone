@@ -5,7 +5,8 @@
 // time in the request is a limit: Claude reads it and limits.mjs enforces it. `liked` (title ids the profile loved or
 // liked, sent only with personalized recommendations on) adds those titles' names as taste. Nothing that identifies the
 // member is sent to Anthropic. The API key is the ANTHROPIC_API_KEY function secret; without it the function answers
-// 503 and the app matches words itself (data/assistant.js).
+// 503 and the app matches words itself (data/assistant.js). Titles saved from TMDB are never sent to Claude: TMDB's
+// terms don't allow its data in AI applications. The app searches TMDB itself (the `tmdb` function's discover action).
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0'
 import { zodOutputFormat } from 'npm:@anthropic-ai/sdk@1.20.0/helpers/zod'
 import { z } from 'npm:zod@4.6.7'
@@ -72,7 +73,8 @@ serve(async (req, body) => {
 
   const [{ data: titles, error: titlesError }, { data: dislikes, error: dislikesError }] = await Promise.all([
     admin.from('titles')
-      .select('id, title, type, release_year, maturity_rating, runtime, seasons, genres, mood, synopsis, source')
+      .select('id, title, type, release_year, maturity_rating, runtime, seasons, genres, mood, synopsis')
+      .neq('source', 'tmdb')
       .order('popularity', { ascending: false }).limit(MAX_CANDIDATES),
     admin.from('title_reactions').select('title_id').eq('profile_id', profileId).eq('reaction', 'dislike'),
   ])
