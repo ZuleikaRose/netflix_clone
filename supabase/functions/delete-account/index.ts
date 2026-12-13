@@ -2,7 +2,7 @@
 // Removes the caller's access: needs a cancelled membership and the current password. The account and its data stay
 // until a data removal ticket is handled, so this bans the user instead of deleting them. A running monthly donation
 // is stopped first (needs STRIPE_SECRET_KEY), so a closed account is never charged again.
-import Stripe from 'npm:stripe@23.0.0'
+import Stripe from 'npm:stripe@23.3.0'
 import { admin, callerFrom, json, publicClient, serve } from '../_shared/supabase.ts'
 
 const apiKey = Deno.env.get('STRIPE_SECRET_KEY')

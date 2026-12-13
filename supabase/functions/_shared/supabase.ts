@@ -1,11 +1,17 @@
 // Shared by the Edge Functions: CORS, JSON responses, Supabase clients and the signed-in caller.
 // Every function is deployed with verify_jwt = false (publishable keys aren't JWTs), so callers are checked here.
-import { createClient, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2.117.2'
+import { createClient, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2.120.0'
 
 const url = Deno.env.get('SUPABASE_URL')!
-// New-style keys when the project has them, otherwise the legacy ones
-const secretKey = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const publishableKey = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}').default ?? Deno.env.get('SUPABASE_ANON_KEY')!
+// The project's new default keys (the platform provides both as JSON maps by name). The legacy
+// service_role and anon keys aren't used, so they can be retired.
+function defaultKey(name: string): string {
+  const key = JSON.parse(Deno.env.get(name) ?? '{}').default
+  if (typeof key !== 'string' || !key) throw new Error(`Missing ${name}`)
+  return key
+}
+const secretKey = defaultKey('SUPABASE_SECRET_KEYS')
+const publishableKey = defaultKey('SUPABASE_PUBLISHABLE_KEYS')
 
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } }
 

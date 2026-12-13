@@ -2,6 +2,8 @@
 //   { action: 'lists' }                              → { newMovies, newShows, trendingMovies, trendingShows,
 //                                                         popularMovies, popularShows, upcomingMovies }
 //   { action: 'search', query }                      → { results }
+//   { action: 'discover', genres, type?, maxMinutes?, minMinutes?, maturity? }
+//                                                    → { results }: popular titles of those genres, type and length
 //   { action: 'title', type: 'movie' | 'show', id }  → { title } with cast, crew, certification, length, trailer
 //                                                         and where to watch it in the U.S.
 //   { action: 'recommendations', type, id }          → { results }: titles TMDB recommends to fans of this one
@@ -211,6 +213,60 @@ const search = (query: string, lang: Lang) => cached(`search:${query.toLowerCase
   return toTitles(results.filter((r: Item) => r.media_type === 'movie' || r.media_type === 'tv'), lang)
 })
 
+// The app's genres as TMDB's, which differ between movies and shows. [] means TMDB has no such genre for that type, so
+// nothing of that type is suggested.
+const DISCOVER_GENRES: Record<string, Record<Type, string[]>> = {
+  Action: { movie: ['Action'], show: ['Action & Adventure'] },
+  Adventure: { movie: ['Adventure'], show: ['Action & Adventure'] },
+  Comedy: { movie: ['Comedy'], show: ['Comedy'] },
+  Drama: { movie: ['Drama'], show: ['Drama'] },
+  Family: { movie: ['Family'], show: ['Family', 'Kids'] },
+  Horror: { movie: ['Horror'], show: [] },
+  Mystery: { movie: ['Mystery'], show: ['Mystery'] },
+  Romance: { movie: ['Romance'], show: [] },
+  'Sci-Fi': { movie: ['Science Fiction'], show: ['Sci-Fi & Fantasy'] },
+  Thriller: { movie: ['Thriller'], show: ['Crime', 'Mystery'] },
+}
+const DISCOVER_MIN_VOTES = 200 // well-known titles, not one-vote wonders
+const DISCOVER_CEILING: Record<string, string> = { kids: 'PG', teen: 'PG-13' }
+type Wanted = { genres: string[]; type: Type | null; maxMinutes: number | null; minMinutes: number | null; maturity: string | null }
+
+async function discoverType(type: Type, { genres, maxMinutes, minMinutes, maturity }: Wanted, lang: Lang) {
+  const wanted = genres.map((g) => DISCOVER_GENRES[g][type])
+  if (wanted.some((names) => !names.length)) return []
+  const ids = new Map([...await genreNames(type)].map(([id, name]) => [name, id]))
+  const groups = wanted.map((names) => names.map((name) => ids.get(name)).filter(Boolean))
+  // TMDB takes "all of" (,) or "any of" (|), not both. When a genre stands for several of TMDB's, ask for any of them
+  // all, over more pages, and keep the titles with one from every group.
+  const single = groups.every((g) => g.length === 1)
+  const withGenres = groups.flat().join(single ? ',' : '|')
+  const pages = single || groups.length === 1 ? [1] : [1, 2, 3]
+  const today = new Date().toISOString().slice(0, 10)
+  const answers = await Promise.all(pages.map((page) => tmdb(`/discover/${tmdbPath(type)}`, {
+    sort_by: 'popularity.desc', include_adult: 'false', 'vote_count.gte': String(DISCOVER_MIN_VOTES),
+    [type === 'show' ? 'first_air_date.lte' : 'primary_release_date.lte']: today,
+    ...(withGenres ? { with_genres: withGenres } : {}),
+    ...(maxMinutes ? { 'with_runtime.lte': String(maxMinutes), 'with_runtime.gte': String(minMinutes ?? 1) } : {}),
+    ...(!maxMinutes && minMinutes ? { 'with_runtime.gte': String(minMinutes) } : {}),
+    // TMDB filters only movies by rating; the app leaves out shows above the profile's
+    ...(type === 'movie' && maturity ? { certification_country: 'US', 'certification.lte': DISCOVER_CEILING[maturity] } : {}),
+    page: String(page),
+  }, lang)))
+  // Pages can overlap while TMDB's popularity changes
+  const found = [...new Map(answers.flatMap((a) => a.results as Item[]).map((item) => [item.id, item])).values()]
+  return toTitles(found.filter((item) => groups.every((g) => g.some((id) => item.genre_ids?.includes(id)))).slice(0, 20), lang, type)
+}
+
+// Both types unless one is asked for. A length without a type means movies: a show's is per episode.
+const discover = (wanted: Wanted, lang: Lang) => cached(`discover:${JSON.stringify(wanted)}:${lang}`, LIST_TTL_MS, async () => {
+  const types: Type[] = wanted.type ? [wanted.type] : wanted.maxMinutes || wanted.minMinutes ? ['movie'] : ['movie', 'show']
+  const found = await Promise.all(types.map((type) => discoverType(type, wanted, lang)))
+  // Movies and shows by turns, so both are near the top
+  return Array.from({ length: Math.max(...found.map((f) => f.length)) }, (_, i) => found.map((f) => f[i])).flat().filter(Boolean)
+})
+
+const asMinutes = (value: unknown) => (Number.isInteger(value) && (value as number) > 0 && (value as number) <= 1000 ? value as number : null)
+
 const names = (people: Item[] = []) => [...new Set(people.map((p) => p.name))].join(', ') || null
 // Crew as { id, name, job }, each person once (the first job listed)
 const people = (crew: Item[]) => [...new Map(crew.map((p) => [p.id, { id: p.id, name: p.name, job: p.job }])).values()]
@@ -375,6 +431,14 @@ function route(body: Record<string, unknown>): [string, () => Promise<unknown>] 
       if (!query) return json({ results: [] })
       return [`search:${query.toLowerCase()}:${lang}`, async () => ({ results: await search(query, lang) })]
     }
+    case 'discover': {
+      const wanted: Wanted = {
+        genres: Array.isArray(body.genres) ? Object.keys(DISCOVER_GENRES).filter((g) => (body.genres as unknown[]).includes(g)) : [],
+        type: asType(body.type), maxMinutes: asMinutes(body.maxMinutes), minMinutes: asMinutes(body.minMinutes),
+        maturity: typeof body.maturity === 'string' && Object.hasOwn(DISCOVER_CEILING, body.maturity) ? body.maturity : null,
+      }
+      return [`discover:${JSON.stringify(wanted)}:${lang}`, async () => ({ results: await discover(wanted, lang) })]
+    }
     case 'title':
     case 'recommendations':
     case 'save': {
@@ -401,7 +465,7 @@ function route(body: Record<string, unknown>): [string, () => Promise<unknown>] 
       return [`person:${id}:${lang}`, async () => ({ person: await person(id, lang) })]
     }
     default:
-      return json({ error: 'Unknown action. Use lists, search, title, recommendations, save, person or season.' }, 400)
+      return json({ error: 'Unknown action. Use lists, search, discover, title, recommendations, save, person or season.' }, 400)
   }
 }
 
